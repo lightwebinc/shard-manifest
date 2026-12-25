@@ -16,6 +16,8 @@ joined, identity, timestamp, TTL, and a `GenerationID`. Manifests are sent
 directly to the IPv6 beacon multicast group (`FF0X::B:FFFD`, or `FF3X::B:FFFD`
 under SSM) at a configurable scope; **no proxy, no retransmission, no listener-side ACK**.
 
+![shard-manifest sends the sharding settings as a manifest to the beacon multicast group, where proxies, listeners and observers read it](docs/figures/announcer.svg)
+
 The service is purely informational: it does not subscribe to or interpret
 data-plane shard groups. Its purpose is to make the network's sharding
 configuration observable, detect divergence, and announce live re-sharding

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif">
+  <title id="t">shard-manifest: announcing the sharding settings</title>
+  <desc id="d">An operator sets the shard bits and the joined groups. shard-manifest sends them as a manifest to the beacon multicast group at every interval. Proxies and listeners can take their settings from manifests, observers see the sharding in use, and a successor block announces a change of sharding.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#9aa3b5"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5b93f5"/>
+    </marker>
+    <style>
+      .box { fill: #14171e; stroke: #4a5366; stroke-width: 1.5; }
+      .node { fill: #0b1426; stroke: #5b93f5; stroke-width: 1.5; }
+      .key { fill: #2f6fde; }
+      .h { font-size: 15px; font-weight: 650; fill: #eef1f7; }
+      .s { font-size: 12.5px; fill: #b4bccb; }
+      .w { font-size: 15px; font-weight: 650; fill: #ffffff; }
+      .wb { font-size: 12px; font-weight: 500; fill: #ffffff; }
+      .lab { font-size: 12px; fill: #b4bccb; }
+      .line { stroke: #9aa3b5; stroke-width: 1.6; fill: none; }
+      .plane { stroke: #5b93f5; stroke-width: 2.4; fill: none; }
+    </style>
+  </defs>
+  <rect width="960" height="400" fill="#000000"/>
+
+  <!-- operator -->
+  <rect class="box" x="24" y="157" width="170" height="86" rx="12"/>
+  <text class="h" x="40" y="187">Operator</text>
+  <text class="s" x="40" y="207">sets the shard bits</text>
+  <text class="s" x="40" y="224">and the joined groups</text>
+  <path class="line" d="M194 200H230" marker-end="url(#a)"/>
+
+  <!-- daemon -->
+  <rect class="key" x="234" y="130" width="200" height="140" rx="12"/>
+  <text class="w" x="250" y="162">shard-manifest</text>
+  <text class="wb" x="250" y="190">puts the settings in</text>
+  <text class="wb" x="250" y="208">a manifest and sends it</text>
+  <text class="wb" x="250" y="226">again at every interval</text>
+
+  <path class="plane" d="M434 200H476" marker-end="url(#b)"/>
+
+  <!-- beacon group -->
+  <rect class="node" x="480" y="150" width="170" height="100" rx="14"/>
+  <text class="h" x="496" y="182">Beacon group</text>
+  <text class="s" x="496" y="204">IPv6 multicast, sent</text>
+  <text class="s" x="496" y="221">directly, never resent</text>
+
+  <path class="plane" d="M650 200H726" marker-end="url(#b)"/>
+  <path class="plane" d="M690 200V78H726" marker-end="url(#b)"/>
+  <path class="plane" d="M690 200V322H726" marker-end="url(#b)"/>
+
+  <rect class="box" x="730" y="40" width="206" height="76" rx="12"/>
+  <text class="h" x="746" y="68">Proxies and listeners</text>
+  <text class="s" x="746" y="88">can take their shard</text>
+  <text class="s" x="746" y="104">settings from manifests</text>
+
+  <rect class="box" x="730" y="162" width="206" height="76" rx="12"/>
+  <text class="h" x="746" y="190">Observers</text>
+  <text class="s" x="746" y="210">see the sharding in use</text>
+  <text class="s" x="746" y="226">and spot divergence</text>
+
+  <rect class="box" x="730" y="284" width="206" height="76" rx="12"/>
+  <text class="h" x="746" y="312">Live re-sharding</text>
+  <text class="s" x="746" y="332">a successor block names</text>
+  <text class="s" x="746" y="348">the settings that come next</text>
+
+  <text class="lab" x="24" y="386">Informational only: shard-manifest does not receive, cache, resend or interpret data frames.</text>
+</svg>
