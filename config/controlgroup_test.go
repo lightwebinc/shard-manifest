@@ -11,19 +11,17 @@ func groupAddr(prefix uint16) net.IP {
 	return shard.GroupAddr(prefix, shard.DefaultGroupID, shard.GroupBeacon)
 }
 
-// THE DEFECT. BRC-126 §Beacon Scopes and BRC-129 §Source Mode and Address
-// Range both require the 0xFFFD control group to take the source-specific
-// FF3x prefix under SSM. Every release before this one derived the manifest
-// destination from -manifest-scope alone and produced FF05::B:FFFD whatever
-// -source-mode said.
-func TestControlGroupPrefixes_SSMUsesSourceSpecificPrefix(t *testing.T) {
+// BRC-126 §Beacon Scopes and BRC-129 §Source Mode and Address Range put the
+// 0xFFFD control group on FF0X::B under SSM: FF05::B:FFFD at site scope,
+// FF0E::B:FFFD at global scope, joined as (S,G) by consumers.
+func TestControlGroupPrefixes_SSMUsesFF0XB(t *testing.T) {
 	for _, tc := range []struct {
 		scope string
 		want  uint16
 		addr  string
 	}{
-		{"site", 0xFF35, "ff35::b:fffd"},
-		{"global", 0xFF3E, "ff3e::b:fffd"},
+		{"site", 0xFF05, "ff05::b:fffd"},
+		{"global", 0xFF0E, "ff0e::b:fffd"},
 	} {
 		got, err := ControlGroupPrefixes(ControlGroupDerived, "ssm", tc.scope)
 		if err != nil {
@@ -38,18 +36,17 @@ func TestControlGroupPrefixes_SSMUsesSourceSpecificPrefix(t *testing.T) {
 	}
 }
 
-// The same defect through the Config the sender actually reads.
-func TestControlGroupDestPrefixes_SSMSiteIsFF35(t *testing.T) {
+// The same derivation through the Config the sender actually reads.
+func TestControlGroupDestPrefixes_SSMSiteIsFF05(t *testing.T) {
 	c := &Config{ManifestScope: "site", SourceMode: "ssm", ControlGroupCompat: ControlGroupDerived}
 	got, err := c.ControlGroupDestPrefixes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0] != 0xFF35 {
-		t.Fatalf("derived dest prefixes = %#04x, want [0xff35]", got)
+	if len(got) != 1 || got[0] != 0xFF05 {
+		t.Fatalf("derived dest prefixes = %#04x, want [0xFF05]", got)
 	}
-	// ScopePrefixes stays the raw any-source lookup: it is what "legacy"
-	// means, and the two must not be confused.
+	// ScopePrefixes stays the raw any-source scope-table lookup.
 	raw, err := c.ScopePrefixes()
 	if err != nil {
 		t.Fatal(err)
@@ -75,9 +72,8 @@ func TestControlGroupPrefixes_ASMUnchanged(t *testing.T) {
 	}
 }
 
-// The sender-safe default. "asm-only" must never consult -source-mode: it
-// is what keeps an un-upgraded consumer reaching pilot quorum on upgrade.
-func TestControlGroupDestPrefixes_DefaultIsSenderSafe(t *testing.T) {
+// The default, "asm-only", never consults -source-mode.
+func TestControlGroupDestPrefixes_DefaultIsASMOnly(t *testing.T) {
 	c := &Config{ManifestScope: "site", SourceMode: "ssm", ControlGroupCompat: ControlGroupASMOnly}
 	got, err := c.ControlGroupDestPrefixes()
 	if err != nil {
@@ -88,26 +84,28 @@ func TestControlGroupDestPrefixes_DefaultIsSenderSafe(t *testing.T) {
 	}
 }
 
-func TestControlGroupDestPrefixes_BothSpansTheFlagDay(t *testing.T) {
+// "both" deduplicates: the scope-table and derived prefixes are the same
+// FF0X::B prefix, so it yields one group.
+func TestControlGroupDestPrefixes_BothIsOneGroup(t *testing.T) {
 	c := &Config{ManifestScope: "site", SourceMode: "ssm", ControlGroupCompat: ControlGroupBoth}
 	got, err := c.ControlGroupDestPrefixes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != 0xFF05 || got[1] != 0xFF35 {
-		t.Fatalf("both under ssm: prefixes = %#04x, want [0xff05 0xff35]", got)
+	if len(got) != 1 || got[0] != 0xFF05 {
+		t.Fatalf("both under ssm: prefixes = %#04x, want [0xff05]", got)
 	}
 }
 
-// A multi-scope -manifest-scope keeps operator order, legacy prefix first
-// within each scope, and never repeats a prefix.
+// A multi-scope -manifest-scope keeps operator order and never repeats a
+// prefix.
 func TestControlGroupDestPrefixes_MultiScopeOrderAndDedup(t *testing.T) {
 	c := &Config{ManifestScope: "site,global", SourceMode: "ssm", ControlGroupCompat: ControlGroupBoth}
 	got, err := c.ControlGroupDestPrefixes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []uint16{0xFF05, 0xFF35, 0xFF0E, 0xFF3E}
+	want := []uint16{0xFF05, 0xFF0E}
 	if len(got) != len(want) {
 		t.Fatalf("prefixes = %#04x, want %#04x", got, want)
 	}
@@ -123,22 +121,21 @@ func TestControlGroupDestPrefixes_MultiScopeOrderAndDedup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("prefixes = %#04x, want 2 after dedup", got)
+	if len(got) != 1 {
+		t.Fatalf("prefixes = %#04x, want 1 after dedup", got)
 	}
 }
 
 // BRC-129 tables an SSM control group at site and global only, so an org or
-// link manifest scope cannot be made conformant. "derived" fails at load
-// with a message naming the fix rather than quietly falling back to FF08.
+// link manifest scope has none. "derived" fails at load with a message
+// naming the fix.
 func TestControlGroupDestPrefixes_DerivedRejectsScopesWithNoSSMGroup(t *testing.T) {
 	for _, scope := range []string{"link", "org", "site,org"} {
 		c := &Config{ManifestScope: scope, SourceMode: "ssm", ControlGroupCompat: ControlGroupDerived}
 		if _, err := c.ControlGroupDestPrefixes(); err == nil {
 			t.Errorf("derived scope %s under ssm: want error, got none", scope)
 		}
-		// asm-only and both still work, so an existing deployment upgrades
-		// without tripping over it.
+		// asm-only and both accept it.
 		for _, compat := range []string{ControlGroupASMOnly, ControlGroupBoth} {
 			c := &Config{ManifestScope: scope, SourceMode: "ssm", ControlGroupCompat: compat}
 			if _, err := c.ControlGroupDestPrefixes(); err != nil {
@@ -148,15 +145,14 @@ func TestControlGroupDestPrefixes_DerivedRejectsScopesWithNoSSMGroup(t *testing.
 	}
 }
 
-// "both" adds the SSM form only where BRC-129 defines one: site gains FF35,
-// org keeps FF08 alone.
-func TestControlGroupDestPrefixes_BothDegradesPerScope(t *testing.T) {
+// "both" with site,org yields FF05 and FF08 once each.
+func TestControlGroupDestPrefixes_BothPerScope(t *testing.T) {
 	c := &Config{ManifestScope: "site,org", SourceMode: "ssm", ControlGroupCompat: ControlGroupBoth}
 	got, err := c.ControlGroupDestPrefixes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []uint16{0xFF05, 0xFF35, 0xFF08}
+	want := []uint16{0xFF05, 0xFF08}
 	if len(got) != len(want) {
 		t.Fatalf("prefixes = %#04x, want %#04x", got, want)
 	}

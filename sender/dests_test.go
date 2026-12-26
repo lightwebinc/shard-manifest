@@ -9,12 +9,10 @@ import (
 	"github.com/lightwebinc/shard-manifest/config"
 )
 
-// THE DEFECT, at the socket the announcer actually writes to. BRC-126
-// §Beacon Scopes and BRC-129 §Source Mode and Address Range require the
-// 0xFFFD control group to take the source-specific FF3x prefix under SSM;
-// this used to be derived from -manifest-scope alone and always produced
-// FF05::B:FFFD.
-func TestBuildDests_SSMSendsToSourceSpecificGroup(t *testing.T) {
+// At the socket the announcer writes to: BRC-126 §Beacon Scopes and BRC-129
+// §Source Mode and Address Range put the 0xFFFD control group at
+// FF05::B:FFFD under SSM at site scope.
+func TestBuildDests_SSMSendsToFF0XBGroup(t *testing.T) {
 	dests, err := buildDests(&config.Config{
 		ManifestScope:      "site",
 		SourceMode:         "ssm",
@@ -28,7 +26,7 @@ func TestBuildDests_SSMSendsToSourceSpecificGroup(t *testing.T) {
 	if len(dests) != 1 {
 		t.Fatalf("dests = %d, want 1", len(dests))
 	}
-	want := net.ParseIP("ff35::b:fffd")
+	want := net.ParseIP("ff05::b:fffd")
 	if !dests[0].IP.Equal(want) {
 		t.Errorf("manifest destination = %s, want %s", dests[0].IP, want)
 	}
@@ -37,9 +35,8 @@ func TestBuildDests_SSMSendsToSourceSpecificGroup(t *testing.T) {
 	}
 }
 
-// The sender-safe default keeps the pre-fix destination, so upgrading this
-// binary alone never moves the wire out from under an un-upgraded consumer.
-func TestBuildDests_DefaultKeepsLegacyGroup(t *testing.T) {
+// The default ("asm-only") sends to the same FF05::B:FFFD group.
+func TestBuildDests_DefaultGroup(t *testing.T) {
 	dests, err := buildDests(&config.Config{
 		ManifestScope:      "site",
 		SourceMode:         "ssm",
@@ -55,9 +52,8 @@ func TestBuildDests_DefaultKeepsLegacyGroup(t *testing.T) {
 	}
 }
 
-// "both" writes each manifest into the group an un-upgraded consumer still
-// joins AND the conformant one.
-func TestBuildDests_BothSpansTheFlagDay(t *testing.T) {
+// "both" resolves to the one FF05::B:FFFD group.
+func TestBuildDests_BothIsOneGroup(t *testing.T) {
 	dests, err := buildDests(&config.Config{
 		ManifestScope:      "site",
 		SourceMode:         "ssm",
@@ -68,10 +64,10 @@ func TestBuildDests_BothSpansTheFlagDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(dests) != 2 {
-		t.Fatalf("dests = %d, want 2", len(dests))
+	if len(dests) != 1 {
+		t.Fatalf("dests = %d, want 1", len(dests))
 	}
-	for i, want := range []string{"ff05::b:fffd", "ff35::b:fffd"} {
+	for i, want := range []string{"ff05::b:fffd"} {
 		if !dests[i].IP.Equal(net.ParseIP(want)) {
 			t.Errorf("dest %d = %s, want %s", i, dests[i].IP, want)
 		}
@@ -81,8 +77,7 @@ func TestBuildDests_BothSpansTheFlagDay(t *testing.T) {
 	}
 }
 
-// A non-default -mc-group-id still lands in bytes 12-13; only the prefix
-// moves under SSM.
+// A non-default -mc-group-id lands in bytes 12-13 under SSM.
 func TestBuildDests_CustomGroupIDPreserved(t *testing.T) {
 	dests, err := buildDests(&config.Config{
 		ManifestScope:      "site",
@@ -94,8 +89,8 @@ func TestBuildDests_CustomGroupIDPreserved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !dests[0].IP.Equal(net.ParseIP("ff35::cafe:fffd")) {
-		t.Errorf("dest = %s, want ff35::cafe:fffd", dests[0].IP)
+	if !dests[0].IP.Equal(net.ParseIP("ff05::cafe:fffd")) {
+		t.Errorf("dest = %s, want ff05::cafe:fffd", dests[0].IP)
 	}
 }
 

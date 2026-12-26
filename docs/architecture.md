@@ -10,9 +10,9 @@ emits BRC-139 ShardManifest datagrams.
 +-------------------+                 +----------------------+
 |  configuration    |                 |  IPv6 multicast      |
 |  (flags / env)    |                 |  beacon group(s):    |
-+--------+----------+                 |  FF05/FF35::B:FFFD   |
++--------+----------+                 |  FF05::B:FFFD        |
          |                            |  FF08::B:FFFD        |
-         v                            |  FF0E/FF3E::B:FFFD   |
+         v                            |  FF0E::B:FFFD        |
 +--------+----------+                 +----------+-----------+
 |   config.Load()   |                            ^
 +--------+----------+                            |
@@ -53,13 +53,10 @@ manifest with `Flags.Shutdown=1`.
 
 The destinations come from `Config.ControlGroupDestPrefixes`, which derives
 the `0xFFFD` control-group prefix from `-manifest-scope` **and**
-`-source-mode` per BRC-126/BRC-129: under SSM that is the source-specific
-`FF3x` form, not the any-source `FF0x` one. `-control-group-compat` selects
-which is used and is the flag-day switch; its default (`asm-only`) keeps the
-any-source wire. See
-[configuration.md](./configuration.md#control-plane-group-address) for the
-rollout order; moving a sender to the source-specific group before every
-consumer has joined it stops discovery silently. The SSM prefix itself comes
+`-source-mode` per BRC-126/BRC-129: the FF0X::B block, joined as `(S,G)` by
+consumers under SSM. `-control-group-compat` selects the derivation; see
+[configuration.md](./configuration.md#control-plane-group-address).
+The SSM prefix itself comes
 from `shard-common/shard.Prefix`, the same helper the data plane uses.
 
 The sender chooses encoding form (list vs bitmap) per `cfg.Encoding`:
@@ -102,9 +99,8 @@ for the complete specification. Key points:
 When `-source-mode=ssm` is set:
 
 - `Flags.SourceModeSSM` (bit 3) is set on every emitted manifest.
-  Consumers MUST switch their data-plane group derivation to the
-  `FF3x::/32` SSM prefix (FF35 site / FF3E global, per
-  `shard.Prefix()`).
+  Consumers MUST join the data-plane groups as `(S,G)` on the FF0X::B
+  block (FF05 site / FF0E global, per `shard.Prefix()`).
 - `Flags.SourcesValid` (bit 4) is set when `-publishers` resolved to
   ≥1 AAAA record; the trailing payload appends `SourceCount × 16`
   bytes (each entry a publisher source IPv6 in network byte order).

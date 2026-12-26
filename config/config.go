@@ -113,10 +113,9 @@ type Config struct {
 
 	// ControlGroupCompat selects which multicast prefix the control-plane
 	// group (BRC-129 index 0xFFFD, shared with the BRC-126 beacon) is
-	// derived from: "asm-only" | "both" | "derived". See
-	// config/controlgroup.go for the rollout order. Senders default to
-	// "asm-only" so upgrading this binary never moves the wire out from
-	// under an un-upgraded consumer.
+	// derived from: "asm-only" | "both" | "derived". All three
+	// resolve to the same FF0X::B group at site and global scope; see
+	// config/controlgroup.go.
 	ControlGroupCompat string
 
 	// PilotOnly sets Flags.PilotOnly on emitted manifests, marking this
@@ -280,9 +279,8 @@ func parseDomainSpec(spec string) (DomainConfig, error) {
 // ScopePrefixes returns the any-source scope prefix bytes (e.g. 0xFF05)
 // parsed from ManifestScope. Order is preserved.
 //
-// This is the raw scope-table lookup and is NOT the send destination: under
-// SSM the control-plane group takes the FF3x prefix per BRC-126/BRC-129.
-// Use [Config.ControlGroupDestPrefixes] for that.
+// This is the raw scope-table lookup and is NOT the send destination: that is
+// derived from -source-mode as well, per BRC-126/BRC-129. Use [Config.ControlGroupDestPrefixes] for that.
 func (c *Config) ScopePrefixes() ([]uint16, error) {
 	names, err := c.scopeNames()
 	if err != nil {
@@ -319,10 +317,10 @@ func Load() (*Config, error) {
 		manifestScope      = fs.String("manifest-scope", envOrDefault("MANIFEST_SCOPE", "site"), "comma list of scopes: link,site,org,global")
 		controlGroupCompat = fs.String("control-group-compat", envOrDefault("CONTROL_GROUP_COMPAT", ControlGroupASMOnly),
 			"prefix for the BRC-129 0xFFFD control group this announcer sends to: "+
-				"'asm-only' (default, sender-safe) = always the any-source FF0x form; "+
-				"'both' = announce to FF0x and the -source-mode-derived FF3x; "+
-				"'derived' = BRC-126/129 conformant, FF3x under -source-mode=ssm. "+
-				"Move senders off 'asm-only' only after every consumer runs 'both' or 'derived'")
+				"'asm-only' (default) = the scope-table FF0X form; "+
+				"'both' = scope-table and -source-mode-derived prefixes, deduplicated; "+
+				"'derived' = BRC-126/129 derivation from -source-mode and scope. "+
+				"All three yield FF05::B:FFFD at site and FF0E::B:FFFD at global")
 		mcGroupID           = fs.String("mc-group-id", envOrDefault("MC_GROUP_ID", "0x000B"), "IANA multicast group-id (16 bits)")
 		announceInterval    = fs.Duration("announce-interval", envDuration("ANNOUNCE_INTERVAL", 300*time.Second), "send period, whole seconds from 1s to 65535s (18h12m15s); also sent on the wire, where consumers derive their default TTL (3x) and adoption hysteresis (2x) from it")
 		ttl                 = fs.Duration("ttl", envDuration("TTL", 0), "manifest TTL on the wire, whole seconds from 0s to 65535s (18h12m15s); 0 = consumer default (3x announce interval); a longer or fractional value is a startup error")
@@ -449,9 +447,7 @@ func Load() (*Config, error) {
 	}
 
 	// Control-plane group prefix (BRC-126 §Beacon Scopes / BRC-129 §Source
-	// Mode and Address Range). See config/controlgroup.go for the flag-day
-	// rollout order; the sender default is "asm-only" so upgrading this
-	// binary alone can never strand an un-upgraded consumer.
+	// Mode and Address Range). See config/controlgroup.go.
 	c.ControlGroupCompat = strings.ToLower(strings.TrimSpace(*controlGroupCompat))
 	switch c.ControlGroupCompat {
 	case ControlGroupASMOnly, ControlGroupBoth, ControlGroupDerived:
