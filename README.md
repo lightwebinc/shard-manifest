@@ -13,8 +13,8 @@ multicasts [BRC-139](https://github.com/lightwebinc/bsv-multicast/blob/main/docs
 ShardManifest datagrams. Each manifest advertises the local participant's
 `shard_bits` configuration, the set of shard group indices it claims to have
 joined, identity, timestamp, TTL, and a `GenerationID`. Manifests are sent
-directly to the IPv6 beacon multicast group (`FF0X::B:FFFD`, or `FF3X::B:FFFD`
-under SSM) at a configurable scope; **no proxy, no retransmission, no listener-side ACK**.
+directly to the IPv6 beacon multicast group (`FF0X::B:FFFD`, joined as
+(S,G) under SSM) at a configurable scope; **no proxy, no retransmission, no listener-side ACK**.
 
 ![shard-manifest sends the sharding settings as a manifest to the beacon multicast group, where proxies, listeners and observers read it](docs/figures/announcer.svg)
 

@@ -113,13 +113,9 @@ func New(cfg *config.Config, rec *metrics.Recorder, instanceID uint32) (*Sender,
 // manifest to.
 //
 // BRC-126 §Beacon Scopes / BRC-129 §Source Mode and Address Range: the
-// 0xFFFD control group takes the source-specific FF3x prefix under SSM
-// (FF35::B:FFFD site, FF3E::B:FFFD global), so the destination is a
-// function of -source-mode as well as -manifest-scope. Deriving it from the
-// scope alone would put manifests on FF05::B:FFFD on an SSM fabric, outside
-// the ff35::/16 range such a fabric forwards. -control-group-compat selects
-// which; its default ("asm-only") keeps the any-source wire so a consumer
-// joined only to FF0x still reaches pilot quorum. See config/controlgroup.go for the rollout order.
+// 0xFFFD control group sits in the FF0X::B block (FF05::B:FFFD site,
+// FF0E::B:FFFD global), joined as (S,G) by consumers under SSM.
+// -control-group-compat selects the derivation; see config/controlgroup.go.
 func buildDests(cfg *config.Config) ([]*net.UDPAddr, error) {
 	prefixes, err := cfg.ControlGroupDestPrefixes()
 	if err != nil {
@@ -189,9 +185,9 @@ func (s *Sender) Run(ctx context.Context) error {
 		}
 	}()
 
-	// The destination list is logged in full, not just counted: on the
-	// BRC-126/129 flag day "which group am I announcing to" is the question
-	// an operator has to answer from the logs, because landing on the wrong
+	// The destination list is logged in full, not just counted: "which
+	// group am I announcing to" is a question an operator answers from the
+	// logs, because landing on the wrong
 	// one produces no error at either end. It lists the destinations that
 	// were opened; one that failed to dial was logged above and is retried
 	// on each tick.
