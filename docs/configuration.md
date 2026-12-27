@@ -80,7 +80,7 @@ to compute their `(S,G)` data-plane joins.
 
 | Flag                  | Env                  | Default | Description                                                                                                                                          |
 | --------------------- | -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-source-mode`        | `SOURCE_MODE`        | `asm`   | When `ssm`, sets `Flags.SourceModeSSM` on every manifest and REQUIRES `-publishers` to be non-empty. Also selects the control-group prefix; see [Control-plane group address](#control-plane-group-address). |
+| `-source-mode`        | `SOURCE_MODE`        | `asm`   | When `ssm`, sets `Flags.SourceModeSSM` on every manifest and REQUIRES `-publishers` to be non-empty. The control group keeps the same address in either mode at site and global scope; see [Control-plane group address](#control-plane-group-address). |
 | `-publishers`         | `PUBLISHERS`         | `""`    | CSV of data-plane publisher addresses (IPv6 literals or DNS names; a headless-Service name is the expected production form). Resolved via `shard-common/bootstrap.Resolver` and emitted as the `Flags.SourcesValid` payload union. |
 | `-publishers-refresh` | `PUBLISHERS_REFRESH` | `30s`   | DNS re-resolve interval. Last-good AAAA set is retained on transient refresh failures so brief DNS outages don't empty the manifest source payload. |
 
@@ -116,9 +116,9 @@ default `2`) pilot replicas with the same `-shard-bits`,
 When the operator publishes a Successor block on a pilot's manifest,
 auto-config consumers see a `(GenerationID, ShardBits, SourceModeSSM,
 TransitionEpoch)` candidate; with `-live-resharding=true` on the
-consumer side the proxy enters dual-emit mode and the listener
-union-joins the active + successor group sets. The pilot side floor is
-`TransitionEpoch ≥ now + 2 × AnnounceInterval` (enforced at
+consumer side the proxy enters dual-emit mode. The listener tracks the
+successor as a view and does not join the successor layout. The pilot side
+floor is `TransitionEpoch ≥ now + 2 × AnnounceInterval` (enforced at
 `config.Load`).
 
 > **Note:** `-live-resharding` is a **consumer-side** knob (proxy/listener),
