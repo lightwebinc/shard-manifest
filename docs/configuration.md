@@ -22,6 +22,7 @@ when neither is set.
 | ------------------- | --------------- | ----------- | -------------------------------------------------------------------- |
 | `-iface`            | `IFACE`         | (auto)      | Egress interface for multicast send. When unset, the first non-loopback interface with a global IPv6 address is used. |
 | `-port`             | `PORT`          | `9001`      | UDP destination port.                                                |
+| `-egress-hoplimit`  | `EGRESS_HOPLIMIT` | `1`       | IPv6 multicast hop limit (`IPV6_MULTICAST_HOPS`) on manifests. `1` = one segment; raise it on a routed or tunneled fabric, or receivers behind a router never see a manifest. Same as shard-proxy's flag. |
 | `-manifest-scope`   | `MANIFEST_SCOPE`| `site`      | Comma list of scopes: `link`, `site`, `org`, `global`. One datagram is sent per destination per tick. |
 | `-control-group-compat` | `CONTROL_GROUP_COMPAT` | `asm-only` | Which prefix the `0xFFFD` control group takes: `asm-only` \| `both` \| `derived`. See [Control-plane group address](#control-plane-group-address). |
 | `-mc-group-id`      | `MC_GROUP_ID`   | `0x000B`    | 16-bit IANA multicast group-id occupying bytes [12:14] of the IPv6 group address. |

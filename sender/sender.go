@@ -403,8 +403,23 @@ func (s *Sender) openSockets() (socks []socket, pending []*net.UDPAddr, err erro
 	return socks, pending, nil
 }
 
+// setHopLimit sets IPV6_MULTICAST_HOPS on a manifest socket.
+func setHopLimit(conn *net.UDPConn, n int) error {
+	rc, err := conn.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var serr error
+	if err := rc.Control(func(fd uintptr) {
+		serr = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IPV6, syscall.IPV6_MULTICAST_HOPS, n)
+	}); err != nil {
+		return err
+	}
+	return serr
+}
+
 // dialAll dials each destination, forcing the multicast egress interface via
-// IPV6_MULTICAST_IF. Dialed sockets are appended to socks; failures are
+// IPV6_MULTICAST_IF and setting the configured hop limit. Dialed sockets are appended to socks; failures are
 // logged, counted, and returned.
 func (s *Sender) dialAll(dests []*net.UDPAddr, socks []socket) ([]socket, []*net.UDPAddr) {
 	var failed []*net.UDPAddr
@@ -421,6 +436,15 @@ func (s *Sender) dialAll(dests []*net.UDPAddr, socks []socket) ([]socket, []*net
 				_ = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IPV6,
 					syscall.IPV6_MULTICAST_IF, s.iface.Index)
 			})
+		}
+		if hops := s.cfg.EgressHopLimit; hops > 0 {
+			if err := setHopLimit(conn, hops); err != nil {
+				s.log.Warn("set multicast hop limit", "dest", dest.String(), "err", err)
+				s.rec.SendError("dial")
+				_ = conn.Close()
+				failed = append(failed, dest)
+				continue
+			}
 		}
 		socks = append(socks, socket{dest: dest, conn: conn})
 	}
