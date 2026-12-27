@@ -93,10 +93,14 @@ type Config struct {
 	InstanceID    string // service.instance.id (defaults to hostname)
 
 	// Network
-	Iface         string
-	Port          int
-	ManifestScope string // comma list: link,site,org,global
-	MCGroupID     uint16
+	Iface string
+	Port  int
+	// EgressHopLimit is IPV6_MULTICAST_HOPS on every manifest socket: 1 is
+	// one segment, raise it to cross routers; 0 leaves the kernel default
+	// (1). Same name and meaning as shard-proxy -egress-hoplimit.
+	EgressHopLimit int
+	ManifestScope  string // comma list: link,site,org,global
+	MCGroupID      uint16
 
 	// Cadence
 	AnnounceInterval time.Duration
@@ -314,6 +318,7 @@ func Load() (*Config, error) {
 		instanceID         = fs.String("instance-id", os.Getenv("INSTANCE_ID"), "service.instance.id (defaults to hostname)")
 		iface              = fs.String("iface", os.Getenv("IFACE"), "outgoing multicast interface (defaults to first non-loopback)")
 		port               = fs.Int("port", envInt("PORT", 9001), "destination UDP port")
+		hopLimit           = fs.Int("egress-hoplimit", envInt("EGRESS_HOPLIMIT", 1), "IPv6 multicast hop limit for manifests (IPV6_MULTICAST_HOPS); raise above 1 for routed/tunneled mesh fabrics")
 		manifestScope      = fs.String("manifest-scope", envOrDefault("MANIFEST_SCOPE", "site"), "comma list of scopes: link,site,org,global")
 		controlGroupCompat = fs.String("control-group-compat", envOrDefault("CONTROL_GROUP_COMPAT", ControlGroupASMOnly),
 			"prefix for the BRC-129 0xFFFD control group this announcer sends to: "+
@@ -406,6 +411,10 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("port %d out of range", *port)
 	}
 	c.Port = *port
+	if *hopLimit < 0 || *hopLimit > 255 {
+		return nil, fmt.Errorf("egress-hoplimit %d out of range [0, 255]", *hopLimit)
+	}
+	c.EgressHopLimit = *hopLimit
 	c.ManifestScope = *manifestScope
 	if _, err := c.ScopePrefixes(); err != nil {
 		return nil, err
